@@ -290,17 +290,7 @@ internal fun SettingsBrandPanel(
             )
         }
 
-        Spacer(modifier = Modifier.height(26.dp))
-
-        BrandWordmark(
-            contentDescription = stringResource(R.string.cd_nuvio_logo),
-            modifier = Modifier
-                .fillMaxWidth(0.9f)
-                .height(72.dp),
-            contentScale = ContentScale.Fit
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         Text(
             text = title,

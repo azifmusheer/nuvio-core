@@ -1047,28 +1047,64 @@ class MetaDetailsViewModel @Inject constructor(
 
     private suspend fun applyMetaWithEnrichment(meta: Meta) {
         if (!isServerItem) loadMoreLikeThisAsync(meta)
-        val enriched = if (isServerItem) meta else enrichMeta(meta)
 
-        syncEffectiveContentId(enriched)
+        val settings = if (!isServerItem) tmdbSettingsDataStore.settings.first() else null
+        val tmdbContentType = if (settings != null) resolveTmdbContentType(meta) else ContentType.MOVIE
+        val cachedTmdbId = if (!isServerItem && settings != null && settings.enabled) {
+            tmdbService.getCachedTmdbId(meta.id, tmdbContentType.toApiString(), fallbackImdbId = meta.imdbId)
+                ?: tmdbService.getCachedTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
+        } else null
+        val cachedEnrichment = cachedTmdbId?.let {
+            tmdbMetadataService.getCachedEnrichment(it, tmdbContentType, settings!!.language)
+        }
+
+        // Fast-path: if TMDB wasn't preloaded yet, render addon meta immediately (no blocking spinner!)
+        // and finish TMDB cast/artwork/ratings enrichment concurrently right after.
+        val needsAsyncTmdbEnrich = !isServerItem && settings != null && settings.enabled && cachedEnrichment == null
+        val initialMeta = if (!isServerItem && cachedEnrichment != null && settings != null) {
+            mergeTmdbEnrichmentIntoMeta(meta, cachedEnrichment, null, settings).also {
+                if (cachedEnrichment.collectionId != null) {
+                    loadCollectionAsync(cachedEnrichment.collectionId, cachedEnrichment.collectionName, settings)
+                }
+            }
+        } else meta
+
+        syncEffectiveContentId(initialMeta)
         val cachedNextToWatch = metaDetailsSessionState.getNextToWatch(
             profileId = profileManager.activeProfileId.value,
             progressSource = traktSettingsDataStore.watchProgressSource.value.name,
             contentId = _effectiveContentId.value,
-            contentType = enriched.apiType
-        )?.resolveForMeta(enriched)
+            contentType = initialMeta.apiType
+        )?.resolveForMeta(initialMeta)
 
         applyMeta(
-            meta = withHandoffTrailer(enriched),
+            meta = withHandoffTrailer(initialMeta),
             initialNextToWatch = cachedNextToWatch
         )
+
+        if (needsAsyncTmdbEnrich) {
+            viewModelScope.launch {
+                val enriched = enrichMeta(meta)
+                if (enriched != initialMeta) {
+                    syncEffectiveContentId(enriched)
+                    _uiState.update { state ->
+                        if (state.meta?.id != initialMeta.id && state.meta?.id != enriched.id) state
+                        else state.copy(meta = withHandoffTrailer(enriched))
+                    }
+                    loadEpisodeRatingsAsync(enriched)
+                    loadMDBListRatings(enriched)
+                    fetchTrailerUrl()
+                }
+            }
+        }
 
         val contentId = _effectiveContentId.value
 
         // Ratings don't depend on watch progress, so start them before the remote
         // progress wait below, which can take long or never finish if the sync keeps failing.
         if (!isServerItem) {
-            loadEpisodeRatingsAsync(enriched)
-            viewModelScope.launch { loadMDBListRatings(enriched) }
+            loadEpisodeRatingsAsync(initialMeta)
+            viewModelScope.launch { loadMDBListRatings(initialMeta) }
         }
 
         // Wait for remote progress provider (Simkl/Trakt) to finish initial load.
@@ -1088,7 +1124,8 @@ class MetaDetailsViewModel @Inject constructor(
         }
         val progressMap = progressDeferred.await()
         val watchedEpisodes = watchedDeferred.await()
-        val precomputedNextToWatch = computeNextToWatch(enriched, progressMap, watchedEpisodes)
+        val latestMeta = _uiState.value.meta ?: initialMeta
+        val precomputedNextToWatch = computeNextToWatch(latestMeta, progressMap, watchedEpisodes)
         updateNextToWatch(precomputedNextToWatch)
     }
 
@@ -1624,6 +1661,19 @@ class MetaDetailsViewModel @Inject constructor(
             main.await() to episodes?.await()
         }
 
+        return mergeTmdbEnrichmentIntoMeta(meta, enrichment, episodeMap, settings).also {
+            if (enrichment?.collectionId != null) {
+                loadCollectionAsync(enrichment.collectionId, enrichment.collectionName, settings)
+            }
+        }
+    }
+
+    private fun mergeTmdbEnrichmentIntoMeta(
+        meta: Meta,
+        enrichment: com.nuvio.tv.core.tmdb.TmdbEnrichment?,
+        episodeMap: Map<Pair<Int, Int>, com.nuvio.tv.core.tmdb.TmdbEpisodeEnrichment>?,
+        settings: TmdbSettings
+    ): Meta {
         var updated = meta
 
         if (enrichment != null && settings.useArtwork) {
@@ -1719,10 +1769,6 @@ class MetaDetailsViewModel @Inject constructor(
                     )
                 }
             )
-        }
-
-        if (enrichment?.collectionId != null) {
-            loadCollectionAsync(enrichment.collectionId, enrichment.collectionName, settings)
         }
 
         return updated

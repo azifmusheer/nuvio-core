@@ -21,7 +21,38 @@ object TrailerVideoPolicy {
         return totalRam !in 1 until UP_TO_2GB_THRESHOLD_BYTES
     }
 
+    /** Default trailer quality: 1080p up to 2 GB of RAM, 4K above that or when unknown. */
+    fun defaultTrailerQuality(context: Context): TrailerQuality =
+        if (default4kTrailers(context)) TrailerQuality.UHD_4K else TrailerQuality.FHD_1080
+
     /** Tallest trailer video to play; [Int.MAX_VALUE] means no cap. */
     fun maxTrailerVideoHeight(allow4k: Boolean): Int =
         if (allow4k) Int.MAX_VALUE else MAX_TRAILER_HEIGHT_WITHOUT_4K
+
+    /** Tallest trailer video to play for the chosen [quality]; [Int.MAX_VALUE] means no cap. */
+    fun maxTrailerVideoHeight(quality: TrailerQuality): Int = quality.maxHeight
+}
+
+enum class TrailerQuality(val maxHeight: Int, val label: String) {
+    SD_480(480, "480p"),
+    HD_720(720, "720p"),
+    FHD_1080(1080, "1080p"),
+    QHD_1440(1440, "1440p (2K)"),
+    UHD_4K(Int.MAX_VALUE, "2160p (4K)");
+
+    companion object {
+        fun fromStored(
+            value: String?,
+            legacyAllow4k: Boolean?,
+            defaultQuality: TrailerQuality
+        ): TrailerQuality {
+            if (!value.isNullOrBlank()) {
+                entries.firstOrNull { it.name == value }?.let { return it }
+            }
+            if (legacyAllow4k != null) {
+                return if (legacyAllow4k) UHD_4K else FHD_1080
+            }
+            return defaultQuality
+        }
+    }
 }

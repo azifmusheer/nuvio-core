@@ -183,9 +183,13 @@ internal fun ModernHeroMediaLayer(
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        compositingStrategy = CompositingStrategy.Offscreen
-                        alpha = 1f - transitionProgressState.value
+                    .let { base ->
+                        val p = transitionProgressState.value
+                        if (p > 0.001f) {
+                            base.graphicsLayer { alpha = 1f - p }
+                        } else {
+                            base
+                        }
                     },
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopEnd
@@ -255,9 +259,6 @@ internal fun ModernHeroGradientLayer(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         modifier = modifier
-            .graphicsLayer {
-                compositingStrategy = CompositingStrategy.Offscreen
-            }
             .drawWithCache {
                 val fullScreen = isFullScreen()
                 val horizontalFadeEndX = size.width * if (fullScreen) 0.65f else 0.45f

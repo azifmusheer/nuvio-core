@@ -135,10 +135,7 @@ internal fun ClassicFocusGradientBackdrop(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = alpha0
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
+                    .let { base -> if (alpha0 < 0.999f) base.graphicsLayer { alpha = alpha0 } else base }
             ) {
                 drawFocusGradient(color0)
             }
@@ -147,10 +144,7 @@ internal fun ClassicFocusGradientBackdrop(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = alpha1
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
+                    .let { base -> if (alpha1 < 0.999f) base.graphicsLayer { alpha = alpha1 } else base }
             ) {
                 drawFocusGradient(color1)
             }

@@ -30,8 +30,12 @@ private const val MAX_YOUTUBE_CANDIDATES = 3
 
 // Top level so the lambda doesn't capture the TrailerService instance from its constructor call.
 private fun trailerHeightCap(trailerSettingsDataStore: TrailerSettingsDataStore): suspend () -> Int = {
-    val allow4k = runCatching { trailerSettingsDataStore.settings.first().allow4k }.getOrDefault(true)
-    TrailerVideoPolicy.maxTrailerVideoHeight(allow4k)
+    val settings = runCatching { trailerSettingsDataStore.settings.first() }.getOrNull()
+    if (settings != null) {
+        TrailerVideoPolicy.maxTrailerVideoHeight(settings.quality)
+    } else {
+        Int.MAX_VALUE
+    }
 }
 
 @Singleton

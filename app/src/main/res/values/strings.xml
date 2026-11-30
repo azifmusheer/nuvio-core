@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio TV Launcher</string>
+    <string name="app_name">Nuvio Core</string>
     <string name="music_downloads_channel_name">Music downloads</string>
     <string name="music_party_channel_name">Music party</string>
     <string name="tv_channel_continue_watching">Continue Watching</string>
@@ -1210,6 +1210,18 @@
     <string name="layout_trailer_pause_on_scroll_sub">Pause the trailer when you scroll down and resume it when you return to the top.</string>
     <string name="layout_trailer_4k">4K Trailers</string>
     <string name="layout_trailer_4k_sub">Play trailers above 1080p when available. Uses much more memory; off by default on devices with 2 GB of RAM or less.</string>
+    <string name="layout_trailer_quality">Trailer Quality</string>
+    <string name="layout_trailer_quality_sub">Maximum resolution used when playing trailers. Higher resolutions use more memory.</string>
+    <string name="layout_trailer_quality_480">480p (SD)</string>
+    <string name="layout_trailer_quality_480_desc">Lowest bandwidth and memory usage</string>
+    <string name="layout_trailer_quality_720">720p (HD)</string>
+    <string name="layout_trailer_quality_720_desc">Smooth playback with light memory usage</string>
+    <string name="layout_trailer_quality_1080">1080p (Full HD)</string>
+    <string name="layout_trailer_quality_1080_desc">Recommended for most Android TV devices</string>
+    <string name="layout_trailer_quality_1440">1440p (2K)</string>
+    <string name="layout_trailer_quality_1440_desc">Sharper detail on 4K TVs when supported</string>
+    <string name="layout_trailer_quality_2160">2160p (4K)</string>
+    <string name="layout_trailer_quality_2160_desc">Highest resolution when available; uses much more memory</string>
     <string name="layout_trailer_subtitles">Trailer Subtitles</string>
     <string name="layout_trailer_subtitles_sub">Show captions on trailers in your preferred subtitle language, when available.</string>
     <string name="layout_detail_group_episodes">Episodes</string>
@@ -2523,7 +2535,7 @@
     <string name="update_later">Later</string>
     <string name="update_download_now">Download now</string>
     <string name="update_new_version_message">A new version is ready. Download it now, or choose Later.</string>
-    <string name="update_installed_title">Nuvio TV Launcher updated</string>
+    <string name="update_installed_title">Nuvio Core updated</string>
     <string name="update_installed_message">This device is now on the latest version.</string>
     <string name="update_downloading">Downloading update</string>
     <string name="update_download">Download</string>
@@ -2733,7 +2745,7 @@
     <string name="cd_trailer_controls">Trailer controls</string>
     <string name="cd_seek_bar">Seek bar</string>
     <string name="cd_unlink">Unlink</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">Nuvio Core</string>
     <string name="cd_trakt_logo">Trakt Logo</string>
     <string name="cd_trakt_qr">Trakt activation QR</string>
     <string name="cd_imdb">IMDb</string>

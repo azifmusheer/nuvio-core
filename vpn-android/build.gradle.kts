@@ -52,12 +52,17 @@ val vpnGoCache = providers.environmentVariable("GOCACHE")
     .orElse(File(gradle.gradleUserHomeDir, "caches/nuvio-vpn-go/build").path)
 val vpnGoModules = providers.environmentVariable("GOMODCACHE")
     .orElse(File(gradle.gradleUserHomeDir, "caches/nuvio-vpn-go/modules").path)
-val vpnNativeTasks = listOf(
-    Triple("arm64-v8a", "arm64", "aarch64-linux-android"),
-    Triple("armeabi-v7a", "arm", "armv7a-linux-androideabi"),
-    Triple("x86_64", "amd64", "x86_64-linux-android"),
-    Triple("x86", "386", "i686-linux-android")
-).map { (abi, goArch, compiler) ->
+val vpnAbis = if ((findProperty("arm32Only") as String?)?.toBoolean() == true) {
+    listOf(Triple("armeabi-v7a", "arm", "armv7a-linux-androideabi"))
+} else {
+    listOf(
+        Triple("arm64-v8a", "arm64", "aarch64-linux-android"),
+        Triple("armeabi-v7a", "arm", "armv7a-linux-androideabi"),
+        Triple("x86_64", "amd64", "x86_64-linux-android"),
+        Triple("x86", "386", "i686-linux-android")
+    )
+}
+val vpnNativeTasks = vpnAbis.map { (abi, goArch, compiler) ->
     val nativeOutput = layout.buildDirectory.file("http-tunnel/jniLibs/$abi/libnuvio-http-vpn.so")
     tasks.register<Exec>("compileHttpTunnel${goArch.replaceFirstChar { it.uppercase() }}") {
         val selectedGo = vpnGo
@@ -88,7 +93,7 @@ val vpnNativeTasks = listOf(
             environment("CGO_ENABLED", "1")
             environment("CC", cc.absolutePath)
             environment("CGO_LDFLAGS", "-Wl,-z,max-page-size=16384")
-            environment("GOTOOLCHAIN", "go1.27.3")
+            environment("GOTOOLCHAIN", "local")
             environment("GOMAXPROCS", "2")
             environment("GOCACHE", selectedCache.get())
             environment("GOMODCACHE", selectedModules.get())

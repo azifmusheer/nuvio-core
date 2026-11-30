@@ -149,9 +149,10 @@ private val localOnlyPlayerProfileSettingsKeys = setOf(
     "nuvio_performance_mode_enabled"
 )
 
-// 4K trailers depend on the device's RAM, so a choice made on one device must not reach another.
+// Trailer resolution caps depend on device RAM/hardware, so a choice made on one device must not reach another.
 private val localOnlyTrailerProfileSettingsKeys = setOf(
-    "trailer_allow_4k"
+    "trailer_allow_4k",
+    "trailer_max_quality"
 )
 
 private val credentialProfileSettingsKeys = mapOf(

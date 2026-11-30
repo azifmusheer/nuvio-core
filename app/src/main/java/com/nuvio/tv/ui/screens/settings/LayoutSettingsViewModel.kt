@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
+import com.nuvio.tv.core.player.TrailerQuality
 import com.nuvio.tv.core.qr.QrCodeGenerator
 import com.nuvio.tv.core.server.DeviceIpAddress
 import com.nuvio.tv.core.server.StreamBadgeConfigServer
@@ -88,6 +89,7 @@ data class LayoutSettingsUiState(
     val detailPageTrailerPlayInBackground: Boolean = false,
     val detailPageTrailerPauseOnScroll: Boolean = true,
     val trailer4kEnabled: Boolean = true,
+    val trailerQuality: TrailerQuality = TrailerQuality.UHD_4K,
     val trailerSubtitlesEnabled: Boolean = false,
     val preferExternalMetaAddonDetail: Boolean = false,
     val hideUnreleasedContent: Boolean = false,
@@ -160,6 +162,7 @@ sealed class LayoutSettingsEvent {
     data class SetDetailPageTrailerPlayInBackground(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetDetailPageTrailerPauseOnScroll(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetTrailer4kEnabled(val enabled: Boolean) : LayoutSettingsEvent()
+    data class SetTrailerQuality(val quality: TrailerQuality) : LayoutSettingsEvent()
     data class SetTrailerSubtitlesEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetPreferExternalMetaAddonDetail(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetHideUnreleasedContent(val enabled: Boolean) : LayoutSettingsEvent()
@@ -411,6 +414,7 @@ class LayoutSettingsViewModel @Inject constructor(
                         detailPageTrailerPlayInBackground = settings.playInBackground,
                         detailPageTrailerPauseOnScroll = settings.pauseOnScroll,
                         trailer4kEnabled = settings.allow4k,
+                        trailerQuality = settings.quality,
                         trailerSubtitlesEnabled = settings.subtitlesEnabled
                     )
                 }
@@ -551,6 +555,7 @@ class LayoutSettingsViewModel @Inject constructor(
             is LayoutSettingsEvent.SetDetailPageTrailerPlayInBackground -> setDetailPageTrailerPlayInBackground(event.enabled)
             is LayoutSettingsEvent.SetDetailPageTrailerPauseOnScroll -> setDetailPageTrailerPauseOnScroll(event.enabled)
             is LayoutSettingsEvent.SetTrailer4kEnabled -> setTrailer4kEnabled(event.enabled)
+            is LayoutSettingsEvent.SetTrailerQuality -> setTrailerQuality(event.quality)
             is LayoutSettingsEvent.SetTrailerSubtitlesEnabled -> setTrailerSubtitlesEnabled(event.enabled)
             is LayoutSettingsEvent.SetPreferExternalMetaAddonDetail -> setPreferExternalMetaAddonDetail(event.enabled)
             is LayoutSettingsEvent.SetHideUnreleasedContent -> setHideUnreleasedContent(event.enabled)
@@ -873,6 +878,13 @@ class LayoutSettingsViewModel @Inject constructor(
         if (_uiState.value.trailer4kEnabled == enabled) return
         viewModelScope.launch {
             trailerSettingsDataStore.setAllow4k(enabled)
+        }
+    }
+
+    private fun setTrailerQuality(quality: TrailerQuality) {
+        if (_uiState.value.trailerQuality == quality) return
+        viewModelScope.launch {
+            trailerSettingsDataStore.setQuality(quality)
         }
     }
 

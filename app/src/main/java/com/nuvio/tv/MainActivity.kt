@@ -1405,8 +1405,6 @@ open class MainActivity : ComponentActivity() {
                             // checked or updated; only its menu entry depends on having content.
                             add(Screen.OnDemand.route)
                             add(Screen.Sports.route)
-                            add(Screen.YouTube.route)
-                            add(Screen.Music.route)
                             add(Screen.Calendar.route)
                             add(Screen.Search.route)
                             add(Screen.Library.route)
@@ -1463,10 +1461,6 @@ open class MainActivity : ComponentActivity() {
                             pages.RECORDINGS -> if (recordingsInSidebar) DrawerItem(route = Screen.Recordings.route, label = "Recordings", icon = Icons.Default.RadioButtonChecked, badge = recordingNow) else null
                             pages.SPORTS -> if (sportsInSidebar) DrawerItem(route = Screen.Sports.route, label = "Sports", icon = Icons.Default.EmojiEvents) else null
                             pages.ON_DEMAND -> if (onDemandInSidebar) DrawerItem(route = Screen.OnDemand.route, label = "On Demand", icon = Icons.Default.VideoLibrary) else null
-                            // YouTube fork: OneTube and Music are ordinary menu pages now, so
-                            // Menu & Features can switch them off and move them like the rest.
-                            pages.YOUTUBE -> if (id !in hiddenPages) DrawerItem(route = Screen.YouTube.route, label = "OneTube", icon = Icons.Default.PlayCircle, sectionStart = true) else null
-                            pages.MUSIC -> if (id !in hiddenPages) DrawerItem(route = Screen.Music.route, label = strNavMusic, icon = Icons.Default.LibraryMusic) else null
                             else -> null
                         }
                         buildList {
@@ -2004,28 +1998,26 @@ open class MainActivity : ComponentActivity() {
         externalPlaybackTracker.raiseAutoNextOverlayOnReturn()
         super.onStart()
         startupSyncService.startPeriodicSurfacePulls()
-        androidTvChannelSyncService.onForegroundChanged(true)
-        // Live TV fork: make sure the launcher rows exist once the app has loaded its channels.
-        // On a low-RAM TV, let startup sync and the first screen settle before drawing 36 cards.
-        val launcherRowsDelay = com.nuvio.tv.livetv.home.LauncherRowsProfile.current.startupDelayMs
-        runCatching { com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext, afterMs = launcherRowsDelay) }
+        val isDefaultHome = runCatching { LauncherSetup.isDefaultHome(this) }.getOrDefault(false)
+        if (!isDefaultHome) {
+            androidTvChannelSyncService.onForegroundChanged(true)
+            // Live TV fork: make sure the launcher rows exist once the app has loaded its channels.
+            // On a low-RAM TV, let startup sync and the first screen settle before drawing 36 cards.
+            val launcherRowsDelay = com.nuvio.tv.livetv.home.LauncherRowsProfile.current.startupDelayMs
+            runCatching { com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext, afterMs = launcherRowsDelay) }
+        }
     }
 
     override fun onStop() {
-        val music = com.nuvio.tv.music.MusicPlayer.state.value
-        if (!com.nuvio.tv.music.MusicSettings.keepPlayingWhileBrowsing.value &&
-            (music.isPlaying || music.isBuffering)
-        ) {
-            com.nuvio.tv.music.MusicPlayer.pause()
-        }
         externalPlaybackTracker.onExternalPlayerCoveredApp()
         super.onStop()
         startupSyncService.stopPeriodicSurfacePulls()
-        // App going to background (e.g. user returning to the launcher): reconcile the
-        // Continue Watching channel once so Projectivy repaints it with fresh progress.
-        androidTvChannelSyncService.onForegroundChanged(false)
-        // Live TV fork: bring the launcher's Live TV rows up to date.
-        runCatching { com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext) }
+        // Only publish stock Android TV launcher channels when another Home launcher is active.
+        val isDefaultHome = runCatching { LauncherSetup.isDefaultHome(this) }.getOrDefault(false)
+        if (!isDefaultHome) {
+            androidTvChannelSyncService.onForegroundChanged(false)
+            runCatching { com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext) }
+        }
     }
 
     override fun onDestroy() {
@@ -2311,12 +2303,7 @@ private fun LegacySidebarScaffold(
                                     }
                                 }
                             } else {
-                                BrandWordmark(
-                                    contentDescription = stringResource(R.string.app_name),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(42.dp)
-                                )
+                                Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
                             }
                         }
                     } else if (showProfileSelector && activeProfileName.isNotEmpty()) {

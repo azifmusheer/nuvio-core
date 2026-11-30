@@ -1,3 +1,17 @@
+# Nuvio Core
+
+**Nuvio Core** is a streamlined, fast Android TV home launcher & media hub built on [Nuvio TV Launcher](https://github.com/Br0ck25/NuvioTVLauncher) and [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One).
+
+### Highlights in Nuvio Core
+- **Clean, logo-free Home UI:** Removed the floating wordmark overlay and startup splash clutter for an uncluttered browsing experience.
+- **Snappier Navigation & Artwork Loading:** Faster D-pad focus responsiveness, pre-warmed backdrop/cast artwork loading, and improved TMDB + MDBList metadata fallback when addons omit cast photos or cover art.
+- **Trailer Quality Selector (`480p` – `4K`):** Choose `480p`, `720p`, `1080p`, `1440p (2K)`, or `2160p (4K)` in **Settings → Layout → Detail Page** and **Focused Poster**, enforced across Adaptive DASH, HLS manifests, and ExoPlayer track selection.
+- **Synchronized Trailer Playback:** `MergingMediaSource` period timestamp alignment + duration clipping, same-client YouTube audio/video stream pairing, hardware-first video decoding (`HardwareFirstVideoRenderer`), and Media HAL `AudioAttributes` for tight A/V lip sync.
+
+> Original project documentation from Nuvio TV Launcher follows below.
+
+---
+
 <div align="center">
 
   <img src="assets/brand/app_logo_wordmark_readme.png" alt="Nuvio TV Launcher" width="340" />

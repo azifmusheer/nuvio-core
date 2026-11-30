@@ -1118,13 +1118,7 @@ private fun SettingsDetailPane(
                 null
             }
         )
-        SettingsCategory.YOUTUBE -> YouTubeSettingsContent(
-            initialFocusRequester = if (allowDetailAutofocus) {
-                contentFocusRequesters[SettingsCategory.YOUTUBE]
-            } else {
-                null
-            }
-        )
+        SettingsCategory.YOUTUBE -> Unit
         SettingsCategory.ON_DEMAND -> LiveTvSettingsContent(
             page = LiveTvPage.ON_DEMAND,
             initialFocusRequester = if (allowDetailAutofocus) {

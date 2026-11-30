@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.nuvio.tv.core.player.TrailerQuality
 import com.nuvio.tv.core.player.TrailerVideoPolicy
 import com.nuvio.tv.core.profile.ProfileManager
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,7 +25,7 @@ class TrailerSettingsDataStore @Inject constructor(
         private const val FEATURE = "trailer_settings"
     }
 
-    private val default4kTrailers = TrailerVideoPolicy.default4kTrailers(context)
+    private val defaultQuality = TrailerVideoPolicy.defaultTrailerQuality(context)
 
     private fun store(profileId: Int = profileManager.activeProfileId.value) =
         factory.get(profileId, FEATURE)
@@ -33,16 +35,23 @@ class TrailerSettingsDataStore @Inject constructor(
     private val playInBackgroundKey = booleanPreferencesKey("trailer_play_in_background")
     private val pauseOnScrollKey = booleanPreferencesKey("trailer_pause_on_scroll")
     private val allow4kKey = booleanPreferencesKey("trailer_allow_4k")
+    private val qualityKey = stringPreferencesKey("trailer_max_quality")
     private val subtitlesEnabledKey = booleanPreferencesKey("trailer_subtitles_enabled")
 
     val settings: Flow<TrailerSettings> = profileManager.activeProfileId.flatMapLatest { pid ->
         factory.get(pid, FEATURE).data.map { prefs ->
+            val resolvedQuality = TrailerQuality.fromStored(
+                value = prefs[qualityKey],
+                legacyAllow4k = prefs[allow4kKey],
+                defaultQuality = defaultQuality
+            )
             TrailerSettings(
                 enabled = prefs[enabledKey] ?: true,
                 delaySeconds = prefs[delaySecondsKey] ?: 7,
                 playInBackground = prefs[playInBackgroundKey] ?: false,
                 pauseOnScroll = prefs[pauseOnScrollKey] ?: true,
-                allow4k = prefs[allow4kKey] ?: default4kTrailers,
+                allow4k = resolvedQuality == TrailerQuality.UHD_4K,
+                quality = resolvedQuality,
                 subtitlesEnabled = prefs[subtitlesEnabledKey] ?: false
             )
         }
@@ -65,7 +74,18 @@ class TrailerSettingsDataStore @Inject constructor(
     }
 
     suspend fun setAllow4k(enabled: Boolean) {
-        store().edit { it[allow4kKey] = enabled }
+        val mapped = if (enabled) TrailerQuality.UHD_4K else TrailerQuality.FHD_1080
+        store().edit {
+            it[allow4kKey] = enabled
+            it[qualityKey] = mapped.name
+        }
+    }
+
+    suspend fun setQuality(quality: TrailerQuality) {
+        store().edit {
+            it[qualityKey] = quality.name
+            it[allow4kKey] = quality == TrailerQuality.UHD_4K
+        }
     }
 
     suspend fun setSubtitlesEnabled(enabled: Boolean) {
@@ -79,5 +99,6 @@ data class TrailerSettings(
     val playInBackground: Boolean = false,
     val pauseOnScroll: Boolean = true,
     val allow4k: Boolean = true,
+    val quality: TrailerQuality = if (allow4k) TrailerQuality.UHD_4K else TrailerQuality.FHD_1080,
     val subtitlesEnabled: Boolean = false
 )

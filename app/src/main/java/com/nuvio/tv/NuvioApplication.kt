@@ -110,18 +110,22 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         val tag = getSharedPreferences("app_locale", Context.MODE_PRIVATE)
             .getString("locale_tag", null)
         LocaleCache.localeTag = tag ?: ""
-        // Keep the chosen YouTube content region ready before the first feed request.
-        com.nuvio.tv.youtube.YouTubeContentRegion.apply(this)
         com.nuvio.tv.core.launcher.StartupTiming.mark(this, "Application.onCreate done")
         // After a restart the launcher's accessibility service can only take over from the TV's own launcher
         // once this process has finished starting (about 15 s on a Chromecast with Google TV while it boots).
         // Anything the first frame and the takeover do not need runs on a background thread instead.
         kotlin.concurrent.thread(name = "app-startup", isDaemon = true) {
-            runCatching { SentryInitializer.start(this, sentrySettingsDataStore.get()) }
+            if (BuildConfig.SENTRY_DSN.isNotBlank()) {
+                runCatching { SentryInitializer.start(this, sentrySettingsDataStore.get()) }
+            }
             // Creating these starts their own work (the account sync, the Simkl id flow), as it did when they were eager.
             runCatching { startupSyncService.get() }
             runCatching { simklAnimeIdPreferenceHolder.get() }
-            runCatching { androidTvChannelSyncService.get().start() }
+            // Skip stock Android TV launcher channel sync when Nuvio Core itself is the default Home app.
+            val isDefaultHome = runCatching { com.nuvio.tv.core.launcher.LauncherSetup.isDefaultHome(this) }.getOrDefault(false)
+            if (!isDefaultHome) {
+                runCatching { androidTvChannelSyncService.get().start() }
+            }
             runCatching { serverUserStateProjection.get().start() }
             // Launcher: keeps this app's own accessibility service switched on once the phone setup has
             // granted the permission. Reads system settings, so it runs off the main thread.
@@ -131,10 +135,16 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun newImageLoader(context: android.content.Context): ImageLoader {
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memoryInfo = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memoryInfo)
+        val totalRamMb = memoryInfo.totalMem / (1024 * 1024)
+        val isTwoGbOrLess = totalRamMb <= 2048L
+
         val imageOkHttpClient by lazy {
             val imageDispatcher = okhttp3.Dispatcher().apply {
-                maxRequests = 32
-                maxRequestsPerHost = 16
+                maxRequests = if (isTwoGbOrLess) 16 else 32
+                maxRequestsPerHost = if (isTwoGbOrLess) 8 else 16
             }
             OkHttpClient.Builder()
                 .dispatcher(imageDispatcher)
@@ -188,10 +198,6 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 )
             }
             .memoryCache {
-                val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                val memoryInfo = ActivityManager.MemoryInfo()
-                activityManager.getMemoryInfo(memoryInfo)
-                val totalRamMb = memoryInfo.totalMem / (1024 * 1024)
                 // Low-RAM devices (≤2GB): use 0.15 — larger cache reduces GC pressure
                 // from rapid bitmap eviction during scrolling.
                 // Mid-range devices (≤3GB): use 0.20 for decent image caching.
@@ -216,15 +222,15 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache").toOkioPath())
-                    .maxSizeBytes(200L * 1024 * 1024)
+                    .maxSizeBytes(if (isTwoGbOrLess) 120L * 1024 * 1024 else 200L * 1024 * 1024)
                     .build()
             }
             .crossfade(false)
             .precision(coil3.size.Precision.INEXACT)
             .allowHardware(false)
             .allowRgb565(imagePerformancePreferences.get().rgb565Enabled)
-            // Four parallel decodes spike the bitmap working set on a 1 GB TV.
-            .bitmapFactoryMaxParallelism(if (MemoryBudget.isLowRamTier) 2 else 4)
+            // Keep decode threads capped at 2 on ≤2GB TVs so 4-core boxes don't stutter while scrolling.
+            .bitmapFactoryMaxParallelism(if (MemoryBudget.isLowRamTier || isTwoGbOrLess) 2 else 4)
             .build()
     }
 }

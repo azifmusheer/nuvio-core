@@ -113,10 +113,10 @@ class HomeViewModel @Inject constructor(
 
         /** How long a home catalog is left alone before a return to Home re-requests it. */
         private const val HOME_CATALOG_REFRESH_TTL_MS = 15L * 60L * 1000L
-        internal const val EXTERNAL_META_PREFETCH_FOCUS_DEBOUNCE_MS = 220L
-        internal const val EXTERNAL_META_PREFETCH_ADJACENT_DEBOUNCE_MS = 120L
-        private const val MAX_ENRICHMENT_CACHE_SIZE = 64
-        private const val MAX_PREFETCH_CACHE_SIZE = 64
+        internal const val EXTERNAL_META_PREFETCH_FOCUS_DEBOUNCE_MS = 60L
+        internal const val EXTERNAL_META_PREFETCH_ADJACENT_DEBOUNCE_MS = 40L
+        private const val MAX_ENRICHMENT_CACHE_SIZE = 96
+        private const val MAX_PREFETCH_CACHE_SIZE = 96
         private const val MAX_CW_CACHE_SIZE = 64
 
         private fun <K, V> createLruMap(maxSize: Int): MutableMap<K, V> {

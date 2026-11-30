@@ -179,21 +179,6 @@ private fun PlaybackNavHost(
     val playbackAvailability = LocalPlaybackAvailability.current
     val context = LocalContext.current
 
-    // Music follows the user only when they asked for it, and never plays over a
-    // full-screen video. Both checks are cheap and idempotent.
-    val musicRouteEntry by navController.currentBackStackEntryAsState()
-    val musicRoute = musicRouteEntry?.destination?.route
-    androidx.compose.runtime.LaunchedEffect(musicRoute) {
-        if (musicRoute == Screen.Player.route) {
-            com.nuvio.tv.music.MusicPlayer.pauseForVideo()
-        }
-    }
-    val liveTvFullscreenForMusic by com.nuvio.tv.livetv.ui.LiveTvFullscreen.active.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(liveTvFullscreenForMusic) {
-        if (liveTvFullscreenForMusic) {
-            com.nuvio.tv.music.MusicPlayer.pauseForVideo()
-        }
-    }
     fun isStreamToPlayer(from: String, to: String): Boolean {
         return from.startsWith("stream/") && to.startsWith("player/")
     }
@@ -234,7 +219,7 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 EnterTransition.None
             } else {
-                fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                fadeIn(animationSpec = tween(90))
             }
         },
         exitTransition = {
@@ -246,7 +231,7 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else {
-                fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                fadeOut(animationSpec = tween(90))
             }
         },
         popEnterTransition = {
@@ -258,7 +243,7 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 EnterTransition.None
             } else {
-                fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                fadeIn(animationSpec = tween(90))
             }
         },
         popExitTransition = {
@@ -270,7 +255,7 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else {
-                fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                fadeOut(animationSpec = tween(90))
             }
         }
     ) {
@@ -1948,22 +1933,21 @@ private fun PlaybackNavHost(
         }
 
         composable(Screen.YouTube.route) {
-            // YouTube fork: browse and search, played in Nuvio's own player.
-            com.nuvio.tv.youtube.YouTubeScreen(
-                onOpenSettings = {
-                    // The gear goes straight to the YouTube section, not the top of Settings.
-                    com.nuvio.tv.ui.screens.settings.SettingsLaunch.pendingCategory =
-                        com.nuvio.tv.ui.screens.settings.SettingsCategory.YOUTUBE
-                    navController.navigate(Screen.Settings.route) { launchSingleTop = true }
-                },
-                onPlay = { v -> navController.navigate(youtubePlayerRoute(v)) }
-            )
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                navController.navigate(Screen.Home.route) {
+                    popUpTo(Screen.YouTube.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         }
 
         composable(Screen.Music.route) {
-            // Music fork: YouTube Music browsing and the audio-first player. The host rail is
-            // hidden behind Music's own rail, and Left opens Nuvio's menu over it.
-            com.nuvio.tv.music.MusicScreen()
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                navController.navigate(Screen.Home.route) {
+                    popUpTo(Screen.Music.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         }
 
         // Launcher: every app installed on the TV.

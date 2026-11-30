@@ -1,4 +1,4 @@
-﻿plugins {
+plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
@@ -174,6 +174,7 @@ android {
         buildConfigField("String", "SIMKL_CLIENT_ID", buildConfigString(resolveProperty(devProperties, localProperties, "SIMKL_CLIENT_ID")))
         buildConfigField("String", "SIMKL_APP_NAME", buildConfigString(resolveProperty(devProperties, localProperties, "SIMKL_APP_NAME", "nuvio")))
         buildConfigField("String", "MDBLIST_CLIENT_ID", buildConfigString(resolveProperty(devProperties, localProperties, "MDBLIST_CLIENT_ID")))
+        buildConfigField("String", "MDBLIST_DEFAULT_API_KEY", buildConfigString(resolveProperty(devProperties, localProperties, "MDBLIST_DEFAULT_API_KEY")))
         // Music: Spotify Authorization Code + PKCE. The client ID is public; no secret on the TV.
         buildConfigField("String", "SPOTIFY_CLIENT_ID", buildConfigString(resolveProperty(devProperties, localProperties, "SPOTIFY_CLIENT_ID")))
         // Static HTTPS page used as the Spotify redirect (e.g. https://user.github.io/repo/spotify-link).
@@ -213,7 +214,7 @@ android {
         val updateRepo = (findProperty("livetvUpdateRepo") as String?)
             ?.trim()
             ?.takeIf { it.isNotBlank() }
-            ?: "Br0ck25/NuvioTVLauncher"
+            ?: "azifmusheer/nuvio-core"
         buildConfigField("String", "GITHUB_OWNER", "\"${updateRepo.substringBefore('/', "")}\"")
         buildConfigField("String", "GITHUB_REPO", "\"${updateRepo.substringAfter('/', "")}\"")
     }
@@ -223,7 +224,7 @@ android {
         create("full") {
             dimension = "distribution"
             buildConfigField("boolean", "FEATURE_PLUGINS_ENABLED", "true")
-            buildConfigField("boolean", "FEATURE_IN_APP_UPDATES_ENABLED", "true")
+            buildConfigField("boolean", "FEATURE_IN_APP_UPDATES_ENABLED", "false")
             buildConfigField("boolean", "FEATURE_IN_APP_TRAILERS_ENABLED", "true")
             buildConfigField("boolean", "FEATURE_EXTERNAL_TRAILERS_ENABLED", "true")
             buildConfigField("boolean", "FEATURE_EXTERNAL_PLAYBACK_KEEP_ALIVE_ENABLED", "true")
@@ -341,15 +342,21 @@ android {
 
     splits {
         abi {
+            val arm32Only = (findProperty("arm32Only") as String?)?.toBoolean() == true
             // Live TV fork: test builds are one APK for every device (no per-processor copies),
             // which is all a test needs and builds quicker.
             isEnable = !buildingAppBundle &&
-                (findProperty("livetvTestBuild") as String?)?.toBoolean() != true
+                (arm32Only || (findProperty("livetvTestBuild") as String?)?.toBoolean() != true)
             reset()
-            // Live TV fork: TV boxes are all ARM. The x86 copies (for PC emulators) only made
-            // the all-in-one APK, the one most people install, far bigger.
-            include("armeabi-v7a", "arm64-v8a")
-            isUniversalApk = true
+            if (arm32Only) {
+                include("armeabi-v7a")
+                isUniversalApk = false
+            } else {
+                // Live TV fork: TV boxes are all ARM. The x86 copies (for PC emulators) only made
+                // the all-in-one APK, the one most people install, far bigger.
+                include("armeabi-v7a", "arm64-v8a")
+                isUniversalApk = true
+            }
         }
     }
 
@@ -480,7 +487,8 @@ androidComponents {
         // Test builds (-PlivetvTestBuild=true) get their own ID, so they install next to the
         // real app instead of replacing it.
         val testBuild = (findProperty("livetvTestBuild") as String?)?.toBoolean() == true
-        if (!isPlaystore) variant.applicationId.set(if (testBuild) "com.nuvio.tv.launcher.test" else "com.nuvio.tv.launcher")
+        val customAppId = (findProperty("customAppId") as String?)?.trim()?.takeIf { it.isNotBlank() }
+        if (!isPlaystore) variant.applicationId.set(customAppId ?: if (testBuild) "com.nuvio.tv.launcher.test" else "com.nuvio.tv.launcher")
     }
     // Only the full flavor ships the in-app updater.
     onVariants(selector().withFlavor("distribution" to "full")) { variant ->

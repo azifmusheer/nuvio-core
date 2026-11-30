@@ -205,6 +205,7 @@ internal fun LayoutFocusedPosterSection(
     uiState: LayoutSettingsUiState,
     onEvent: (LayoutSettingsEvent) -> Unit
 ) {
+    var showTrailerQualityDialog by rememberSaveable { mutableStateOf(false) }
     val isModern = uiState.selectedLayout == HomeLayout.MODERN
     val isLandscapeActive = uiState.modernLandscapePostersEnabled
     val isModernLandscape = isModern && isLandscapeActive
@@ -276,7 +277,23 @@ internal fun LayoutFocusedPosterSection(
                     }
                 )
             }
+            SettingsActionRow(
+                title = stringResource(R.string.layout_trailer_quality),
+                subtitle = stringResource(R.string.layout_trailer_quality_sub),
+                value = trailerQualityLabel(uiState.trailerQuality),
+                onClick = { showTrailerQualityDialog = true }
+            )
         }
+    }
+    if (showTrailerQualityDialog) {
+        TrailerQualityDialog(
+            currentQuality = uiState.trailerQuality,
+            onQualitySelected = { quality ->
+                onEvent(LayoutSettingsEvent.SetTrailerQuality(quality))
+                showTrailerQualityDialog = false
+            },
+            onDismiss = { showTrailerQualityDialog = false }
+        )
     }
 }
 

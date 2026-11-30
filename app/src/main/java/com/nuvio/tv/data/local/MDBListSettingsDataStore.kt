@@ -3,6 +3,7 @@ package com.nuvio.tv.data.local
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.domain.model.MDBListSettings
 import kotlinx.coroutines.flow.Flow
@@ -38,9 +39,11 @@ class MDBListSettingsDataStore @Inject constructor(
 
     val settings: Flow<MDBListSettings> = profileManager.activeProfileId.flatMapLatest { pid ->
         factory.get(pid, FEATURE).data.map { prefs ->
+            val defaultKey = BuildConfig.MDBLIST_DEFAULT_API_KEY
+            val resolvedKey = prefs[apiKeyKey]?.takeIf { it.isNotBlank() } ?: defaultKey
             MDBListSettings(
-                enabled = prefs[enabledKey] ?: false,
-                apiKey = prefs[apiKeyKey] ?: "",
+                enabled = prefs[enabledKey] ?: resolvedKey.isNotBlank(),
+                apiKey = resolvedKey,
                 showTrakt = prefs[showTraktKey] ?: true,
                 showImdb = prefs[showImdbKey] ?: true,
                 showTmdb = prefs[showTmdbKey] ?: true,

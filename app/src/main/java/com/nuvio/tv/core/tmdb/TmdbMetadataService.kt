@@ -66,6 +66,16 @@ class TmdbMetadataService(
     private val entityRailCache = ConcurrentHashMap<String, List<MetaPreview>>()
     private val entityBrowseCache = ConcurrentHashMap<String, TmdbEntityBrowseData>()
 
+    /** Non-suspending cache probe for TMDB enrichment in memory. */
+    fun getCachedEnrichment(
+        tmdbId: String,
+        contentType: ContentType,
+        language: String = "en"
+    ): TmdbEnrichment? {
+        val normalizedLanguage = normalizeTmdbLanguage(language)
+        return enrichmentCache["$tmdbId:${contentType.name}:$normalizedLanguage"]
+    }
+
     /** The original title from an enrichment that is already in memory; TMDB is not asked. */
     fun cachedOriginalTitle(tmdbId: String, contentType: ContentType): String? {
         val prefix = "$tmdbId:${contentType.name}:"

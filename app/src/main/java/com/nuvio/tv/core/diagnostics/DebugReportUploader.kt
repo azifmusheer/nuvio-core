@@ -42,7 +42,7 @@ object DebugReportUploader {
                 "content",
                 "Debug report `${report.id}` · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
             )
-            put("username", "Nuvio TV Launcher Debug")
+            put("username", "Nuvio Core Debug")
             put("allowed_mentions", JSONObject().put("parse", JSONArray()))
         }
 

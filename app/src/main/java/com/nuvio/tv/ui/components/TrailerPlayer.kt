@@ -38,6 +38,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import com.nuvio.tv.core.player.LetterboxDetector
 import com.nuvio.tv.core.player.LetterboxSampler
@@ -79,6 +80,35 @@ private fun buildTrailerMediaItem(videoUrl: String, subtitle: TrailerSubtitleTra
             }
         }
         .build()
+
+/**
+ * Sets separate adaptive video + audio sources using [MergingMediaSource] with
+ * period time offset adjustment and duration clipping enabled so separate DASH
+ * video/audio streams stay synchronized from frame 0 to the end.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun setTrailerMedia(
+    player: ExoPlayer,
+    videoUrl: String,
+    audioUrl: String?,
+    subtitle: TrailerSubtitleTrack?
+) {
+    if (!audioUrl.isNullOrBlank()) {
+        val mediaSourceFactory = DefaultMediaSourceFactory(YoutubeChunkedDataSourceFactory())
+        val videoSource: MediaSource = mediaSourceFactory.createMediaSource(buildTrailerMediaItem(videoUrl, subtitle))
+        val audioSource: MediaSource = mediaSourceFactory.createMediaSource(MediaItem.fromUri(audioUrl))
+        player.setMediaSource(
+            MergingMediaSource(
+                /* adjustPeriodTimeOffsets = */ true,
+                /* clipDurations = */ true,
+                videoSource,
+                audioSource
+            )
+        )
+    } else {
+        player.setMediaItem(buildTrailerMediaItem(videoUrl, subtitle))
+    }
+}
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
@@ -188,14 +218,12 @@ fun TrailerPlayer(
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setPreferredTextLanguage(subtitle?.languageCode)
                 .build()
-            if (!trailerAudioUrl.isNullOrBlank()) {
-                val mediaSourceFactory = DefaultMediaSourceFactory(YoutubeChunkedDataSourceFactory())
-                val videoSource = mediaSourceFactory.createMediaSource(buildTrailerMediaItem(trailerUrl, subtitle))
-                val audioSource = mediaSourceFactory.createMediaSource(MediaItem.fromUri(trailerAudioUrl))
-                player.setMediaSource(MergingMediaSource(videoSource, audioSource))
-            } else {
-                player.setMediaItem(buildTrailerMediaItem(trailerUrl, subtitle))
-            }
+            setTrailerMedia(
+                player = player,
+                videoUrl = trailerUrl,
+                audioUrl = trailerAudioUrl,
+                subtitle = subtitle
+            )
             player.prepare()
             resolvedPool?.onMediaLoaded(ownerToken, trailerUrl)
             lastBounds[0]?.let { resolvedPool?.onOwnerBounds(ownerToken, it) }
@@ -304,14 +332,12 @@ fun TrailerPlayer(
                 Lifecycle.Event.ON_RESUME -> {
                     if (currentIsPlaying && !currentTrailerUrl.isNullOrBlank()) {
                         if (player.currentMediaItem == null) {
-                            if (!currentTrailerAudioUrl.isNullOrBlank()) {
-                                val mediaSourceFactory = DefaultMediaSourceFactory(YoutubeChunkedDataSourceFactory())
-                                val videoSource = mediaSourceFactory.createMediaSource(buildTrailerMediaItem(currentTrailerUrl!!, currentSubtitleTrack))
-                                val audioSource = mediaSourceFactory.createMediaSource(MediaItem.fromUri(currentTrailerAudioUrl!!))
-                                player.setMediaSource(MergingMediaSource(videoSource, audioSource))
-                            } else {
-                                player.setMediaItem(buildTrailerMediaItem(currentTrailerUrl!!, currentSubtitleTrack))
-                            }
+                            setTrailerMedia(
+                                player = player,
+                                videoUrl = currentTrailerUrl!!,
+                                audioUrl = currentTrailerAudioUrl,
+                                subtitle = currentSubtitleTrack
+                            )
                             player.prepare()
                             resolvedPool?.onMediaLoaded(ownerToken, currentTrailerUrl!!)
                         }

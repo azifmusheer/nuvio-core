@@ -246,6 +246,28 @@ class TmdbService @Inject constructor(
         return null
     }
     
+    /** Non-suspending cache probe for TMDB ID (returns null if not yet cached). */
+    fun getCachedTmdbId(
+        videoId: String,
+        mediaType: String,
+        fallbackImdbId: String? = null
+    ): String? {
+        val cleanId = videoId
+            .removePrefix("tmdb:")
+            .removePrefix("movie:")
+            .removePrefix("series:")
+        val idPart = cleanId.substringBefore(':').substringBefore('/').trim()
+        val normalized = normalizeMediaType(mediaType)
+        if (idPart.startsWith("tt")) {
+            return imdbToTmdbCache["$idPart:$normalized"]?.toString()
+        }
+        if (idPart.all { it.isDigit() } && idPart.isNotEmpty()) {
+            return idPart
+        }
+        val fb = fallbackImdbId?.trim()?.substringBefore(':')?.takeIf { it.startsWith("tt", ignoreCase = true) }
+        return fb?.let { imdbToTmdbCache["$it:$normalized"]?.toString() }
+    }
+
     /**
      * Normalize media type to consistent format
      */

@@ -573,6 +573,26 @@ private suspend fun HomeViewModel.fetchExternalMetaOutcome(item: MetaPreview): E
         ExternalMetaOutcome.Failed
     }
 
+private fun HomeViewModel.prefetchDetailMetaInBackground(item: MetaPreview) {
+    if (item.id in backgroundMetaPrefetchedIds) return
+    backgroundMetaPrefetchedIds.add(item.id)
+    viewModelScope.launch(Dispatchers.IO) {
+        val sourceUrl = item.sourceAddonBaseUrl?.takeIf { it.isNotBlank() }
+        if (sourceUrl != null) {
+            metaRepository.getMeta(
+                addonBaseUrl = sourceUrl,
+                type = item.apiType,
+                id = item.id
+            ).first { it !is NetworkResult.Loading }
+        } else {
+            metaRepository.getMetaFromAllAddons(
+                type = item.apiType,
+                id = item.id
+            ).first { it !is NetworkResult.Loading }
+        }
+    }
+}
+
 internal fun HomeViewModel.onItemFocusPipeline(item: MetaPreview) {
     if (startupGracePeriodActive) {
         deferredEnrichItem = item
@@ -607,15 +627,7 @@ internal fun HomeViewModel.onItemFocusPipeline(item: MetaPreview) {
             }
             if (_enrichingItemId.value == item.id) setEnrichingItemId(null)
             // Still prefetch full meta in background for instant detail screen.
-            if (item.id !in backgroundMetaPrefetchedIds) {
-                backgroundMetaPrefetchedIds.add(item.id)
-                viewModelScope.launch {
-                    metaRepository.getMetaFromAllAddons(
-                        type = item.apiType,
-                        id = item.id
-                    ).first { it !is NetworkResult.Loading }
-                }
-            }
+            prefetchDetailMetaInBackground(item)
             return
         }
     }
@@ -646,15 +658,7 @@ internal fun HomeViewModel.onItemFocusPipeline(item: MetaPreview) {
             if (!externalEnrichmentOutstanding(item.id)) {
                 if (_enrichingItemId.value == item.id) setEnrichingItemId(null)
                 // Still prefetch full meta in background for instant detail screen.
-                if (item.id !in backgroundMetaPrefetchedIds) {
-                    backgroundMetaPrefetchedIds.add(item.id)
-                    launch {
-                        metaRepository.getMetaFromAllAddons(
-                            type = item.apiType,
-                            id = item.id
-                        ).first { it !is NetworkResult.Loading }
-                    }
-                }
+                prefetchDetailMetaInBackground(item)
                 return@launch
             }
         }
@@ -664,7 +668,9 @@ internal fun HomeViewModel.onItemFocusPipeline(item: MetaPreview) {
             // Which sources are used depends on settings:
             // - tmdbEnabledForCurrentLayout: controls TMDB enrichment
             // - externalMetaPrefetchEnabled: controls external meta addon fetch
-            val tmdbDeferred = if (tmdbEnabledForCurrentLayout && item.id !in prefetchedTmdbIds) {
+            // Always warm TMDB metadata cache for detail screen readiness (even if Modern Home doesn't render TMDB cards).
+            val shouldFetchTmdb = currentTmdbSettings.enabled && item.id !in prefetchedTmdbIds
+            val tmdbDeferred = if (shouldFetchTmdb) {
                 val tmdbId = runCatching { tmdbService.ensureTmdbId(item.id, item.apiType) }.getOrNull()
                 if (tmdbId != null) async {
                     runCatching {
@@ -707,14 +713,14 @@ internal fun HomeViewModel.onItemFocusPipeline(item: MetaPreview) {
             if (externalMeta != null) {
                 updateCatalogItemWithMeta(item.id, externalMeta)
             }
-            if (tmdbEnrichment != null) {
+            if (tmdbEnrichment != null && tmdbEnabledForCurrentLayout) {
                 updateCatalogItemWithTmdb(item.id, tmdbEnrichment)
             }
 
             // If neither source produced anything, mark enrichment in previews
             // so UI doesn't keep showing spinner. Skip titles a merge already reached: a row
             // loaded after that merge carries raw data, and publishing it would downgrade them.
-            if (tmdbEnrichment == null && externalMeta == null && item.id !in enrichmentMergedIds) {
+            if ((tmdbEnrichment == null || !tmdbEnabledForCurrentLayout) && externalMeta == null && item.id !in enrichmentMergedIds) {
                 var preview = findCatalogItemById(item.id) ?: item
                 // Preserve MDBList ratings from batch prefetch.
                 if (preview.mdbListRatings == null) {
@@ -731,15 +737,7 @@ internal fun HomeViewModel.onItemFocusPipeline(item: MetaPreview) {
             }
 
             // Always prefetch full meta in background for instant detail screen loading.
-            if (item.id !in backgroundMetaPrefetchedIds) {
-                backgroundMetaPrefetchedIds.add(item.id)
-                viewModelScope.launch {
-                    metaRepository.getMetaFromAllAddons(
-                        type = item.apiType,
-                        id = item.id
-                    ).first { it !is NetworkResult.Loading }
-                }
-            }
+            prefetchDetailMetaInBackground(item)
 
             // Warm up watch progress pipeline so detail screen reads are fast.
             viewModelScope.launch {
@@ -784,8 +782,9 @@ internal fun HomeViewModel.preloadAdjacentItemPipeline(item: MetaPreview) {
         if (item.id in prefetchedTmdbIds || item.id in prefetchedExternalMetaIds) return@launch
 
         try {
-            // Launch TMDB and external meta addon fetch in parallel (same as focused pipeline).
-            val tmdbDeferred = if (tmdbEnabledForCurrentLayout) {
+            // Launch TMDB (always warm cache for instant detail page!) and external meta addon fetch in parallel.
+            val shouldFetchTmdb = currentTmdbSettings.enabled && item.id !in prefetchedTmdbIds
+            val tmdbDeferred = if (shouldFetchTmdb) {
                 val tmdbId = runCatching { tmdbService.ensureTmdbId(item.id, item.apiType) }.getOrNull()
                 if (tmdbId != null) async {
                     runCatching {
@@ -823,27 +822,19 @@ internal fun HomeViewModel.preloadAdjacentItemPipeline(item: MetaPreview) {
             if (externalMeta != null) {
                 updateCatalogItemWithMeta(item.id, externalMeta)
             }
-            if (tmdbEnrichment != null) {
+            if (tmdbEnrichment != null && tmdbEnabledForCurrentLayout) {
                 updateCatalogItemWithTmdb(item.id, tmdbEnrichment)
             }
 
             // MDBList ratings are handled by batch row prefetch
             // (see HomeViewModelMdbListBatchPrefetch.kt).
 
-            if (tmdbEnrichment == null && externalMeta == null) {
+            if ((tmdbEnrichment == null || !tmdbEnabledForCurrentLayout) && externalMeta == null) {
                 addEnrichedPreview(item.id, item)
             }
 
             // Background prefetch for detail screen cache.
-            if (item.id !in backgroundMetaPrefetchedIds) {
-                backgroundMetaPrefetchedIds.add(item.id)
-                viewModelScope.launch {
-                    metaRepository.getMetaFromAllAddons(
-                        type = item.apiType,
-                        id = item.id
-                    ).first { it !is NetworkResult.Loading }
-                }
-            }
+            prefetchDetailMetaInBackground(item)
 
         } finally {
             if (pendingAdjacentPrefetchItemId == item.id) {

@@ -143,12 +143,6 @@ private fun TwoPaneLayout(
                 .padding(horizontal = 56.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            BrandWordmark(
-                contentDescription = stringResource(R.string.cd_nuvio),
-                modifier = Modifier.height(60.dp),
-                contentScale = ContentScale.Fit
-            )
-            Spacer(Modifier.height(32.dp))
             left()
         }
         Column(

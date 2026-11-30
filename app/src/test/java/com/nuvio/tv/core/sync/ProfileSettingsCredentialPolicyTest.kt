@@ -25,6 +25,7 @@ class ProfileSettingsCredentialPolicyTest {
     @Test
     fun `4k trailers stay on the device while other trailer settings sync`() {
         assertTrue(shouldExcludePreferenceFromProfileSettingsSync("trailer_settings", "trailer_allow_4k"))
+        assertTrue(shouldExcludePreferenceFromProfileSettingsSync("trailer_settings", "trailer_max_quality"))
         assertFalse(shouldExcludePreferenceFromProfileSettingsSync("trailer_settings", "trailer_enabled"))
     }
 }

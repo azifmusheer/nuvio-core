@@ -89,7 +89,7 @@ internal enum class PlaybackSourceKind {
     PROGRESSIVE
 }
 
-private data class ManifestBestVariant(
+internal data class ManifestBestVariant(
     val url: String,
     val width: Int,
     val height: Int,
@@ -622,16 +622,27 @@ class InAppYouTubeExtractor internal constructor(
                     if (bestVideo != null) {
                         Log.d(TAG, "Adaptive video: ${bestVideo.width}x${bestVideo.height} itag=${bestVideo.itag} codecs=${bestVideo.codecs} (maxHeight=$maxVideoHeight)")
                     }
-                    val bestAudio = pickBestForClient(streams.adaptiveAudio, PREFERRED_SEPARATE_CLIENT)
+                    // Pair audio from the same InnerTube client session as the chosen video so
+                    // encode timelines and edit-list offsets match, minimizing A/V desync.
+                    val matchingClientAudio = bestVideo?.let { video ->
+                        streams.adaptiveAudio.filter { it.client == video.client }.ifEmpty { streams.adaptiveAudio }
+                    } ?: streams.adaptiveAudio
+                    val bestAudio = pickBestForClient(
+                        matchingClientAudio,
+                        bestVideo?.client ?: PREFERRED_SEPARATE_CLIENT
+                    )
                     val resolvedVideo = bestVideo?.url?.let { resolveReachableUrl(it) }
                     val resolvedAudio = if (resolvedVideo != null) bestAudio?.url?.let { resolveReachableUrl(it) } else null
                     resolvedVideo?.let { TrailerPlaybackSource(videoUrl = it, audioUrl = resolvedAudio) }
                 }
-                // HLS manifest (1080p, always works for COPPA/kids content). The manifests are
+                // HLS manifest (always works for COPPA/kids content). The manifests are
                 // only downloaded here, once the adaptive streams have failed.
                 PlaybackSourceKind.HLS_MANIFEST ->
-                    pickBestManifest(streams.manifestUrls)
-                        ?.let { TrailerPlaybackSource(videoUrl = it.manifestUrl, audioUrl = null) }
+                    pickBestManifest(streams.manifestUrls, maxVideoHeight)
+                        ?.let {
+                            Log.d(TAG, "HLS manifest variant: ${it.height}p client=${it.client} (maxHeight=$maxVideoHeight)")
+                            TrailerPlaybackSource(videoUrl = it.manifestUrl, audioUrl = null)
+                        }
                 // Progressive (combined video+audio, usually low quality)
                 PlaybackSourceKind.PROGRESSIVE ->
                     sortCandidates(streams.progressive).firstOrNull()?.url?.let { resolveReachableUrl(it) }
@@ -647,11 +658,14 @@ class InAppYouTubeExtractor internal constructor(
         return null
     }
 
-    private fun pickBestManifest(manifestUrls: List<Triple<String, Int, String>>): ManifestCandidate? {
+    private fun pickBestManifest(
+        manifestUrls: List<Triple<String, Int, String>>,
+        maxVideoHeight: Int
+    ): ManifestCandidate? {
         var bestManifest: ManifestCandidate? = null
         for ((clientKey, priority, manifestUrl) in manifestUrls) {
             try {
-                val variant = parseHlsManifest(manifestUrl) ?: continue
+                val variant = parseHlsManifest(manifestUrl, maxVideoHeight) ?: continue
                 val candidate = ManifestCandidate(
                     client = clientKey,
                     priority = priority,
@@ -767,7 +781,7 @@ class InAppYouTubeExtractor internal constructor(
         return parsed ?: emptyMap<String, Any>()
     }
 
-    private fun parseHlsManifest(manifestUrl: String): ManifestBestVariant? {
+    private fun parseHlsManifest(manifestUrl: String, maxVideoHeight: Int): ManifestBestVariant? {
         val response = performRequest(
             url = manifestUrl,
             method = "GET",
@@ -783,7 +797,7 @@ class InAppYouTubeExtractor internal constructor(
             .filter { it.isNotBlank() }
             .toList()
 
-        var bestVariant: ManifestBestVariant? = null
+        val variants = mutableListOf<ManifestBestVariant>()
 
         for (i in lines.indices) {
             val line = lines[i]
@@ -797,28 +811,33 @@ class InAppYouTubeExtractor internal constructor(
             val (width, height) = parseResolution(resolution)
             val bandwidth = attrs["BANDWIDTH"]?.toLongOrNull() ?: 0L
 
-            val candidate = ManifestBestVariant(
+            variants += ManifestBestVariant(
                 url = absolutizeUrl(manifestUrl, nextLine),
                 width = width,
                 height = height,
                 bandwidth = bandwidth
             )
-
-            if (
-                bestVariant == null ||
-                candidate.height > bestVariant.height ||
-                (candidate.height == bestVariant.height && candidate.bandwidth > bestVariant.bandwidth) ||
-                (
-                    candidate.height == bestVariant.height &&
-                        candidate.bandwidth == bestVariant.bandwidth &&
-                        candidate.width > bestVariant.width
-                    )
-            ) {
-                bestVariant = candidate
-            }
         }
 
-        return bestVariant
+        return pickManifestVariantForMaxHeight(variants, maxVideoHeight)
+    }
+
+    internal fun pickManifestVariantForMaxHeight(
+        variants: List<ManifestBestVariant>,
+        maxVideoHeight: Int
+    ): ManifestBestVariant? {
+        if (variants.isEmpty()) return null
+        val eligible = if (maxVideoHeight == Int.MAX_VALUE) {
+            variants
+        } else {
+            val maxWidth = maxVideoHeight * 16 / 9
+            variants.filter { it.height <= maxVideoHeight && it.width <= maxWidth }.ifEmpty { variants }
+        }
+        return eligible.maxWithOrNull(
+            compareBy<ManifestBestVariant> { it.height }
+                .thenBy { it.bandwidth }
+                .thenBy { it.width }
+        )
     }
 
     private fun parseHlsAttributeList(line: String): Map<String, String> {

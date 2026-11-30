@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nuvio.tv.R
 import com.nuvio.tv.core.build.AppFeaturePolicy
+import com.nuvio.tv.core.player.TrailerQuality
 import com.nuvio.tv.core.streams.STREAM_BADGE_IMPORT_LIMIT
 import com.nuvio.tv.core.streams.StreamBadgePlacement
 import com.nuvio.tv.domain.model.DetailImdbRatingsVisibility
@@ -24,6 +25,7 @@ internal fun LayoutDetailPageSection(
 ) {
     var showOverlayStyleDialog by rememberSaveable { mutableStateOf(false) }
     var showRatingsDialog by rememberSaveable { mutableStateOf(false) }
+    var showTrailerQualityDialog by rememberSaveable { mutableStateOf(false) }
 
     SettingsSectionLabel(text = stringResource(R.string.layout_detail_group_episodes))
     SettingsActionRow(
@@ -98,11 +100,11 @@ internal fun LayoutDetailPageSection(
                 }
             )
         }
-        SettingsToggleRow(
-            title = stringResource(R.string.layout_trailer_4k),
-            subtitle = stringResource(R.string.layout_trailer_4k_sub),
-            checked = uiState.trailer4kEnabled,
-            onToggle = { onEvent(LayoutSettingsEvent.SetTrailer4kEnabled(!uiState.trailer4kEnabled)) }
+        SettingsActionRow(
+            title = stringResource(R.string.layout_trailer_quality),
+            subtitle = stringResource(R.string.layout_trailer_quality_sub),
+            value = trailerQualityLabel(uiState.trailerQuality),
+            onClick = { showTrailerQualityDialog = true }
         )
         SettingsToggleRow(
             title = stringResource(R.string.layout_trailer_subtitles),
@@ -154,6 +156,16 @@ internal fun LayoutDetailPageSection(
                 showRatingsDialog = false
             },
             onDismiss = { showRatingsDialog = false }
+        )
+    }
+    if (showTrailerQualityDialog) {
+        TrailerQualityDialog(
+            currentQuality = uiState.trailerQuality,
+            onQualitySelected = { quality ->
+                onEvent(LayoutSettingsEvent.SetTrailerQuality(quality))
+                showTrailerQualityDialog = false
+            },
+            onDismiss = { showTrailerQualityDialog = false }
         )
     }
 }
@@ -401,5 +413,61 @@ private fun EpisodeOptionsOverlayStyleDialog(
         onDismiss = onDismiss,
         width = 460.dp,
         maxHeight = 380.dp
+    )
+}
+
+@Composable
+internal fun trailerQualityLabel(quality: TrailerQuality): String =
+    when (quality) {
+        TrailerQuality.SD_480 -> stringResource(R.string.layout_trailer_quality_480)
+        TrailerQuality.HD_720 -> stringResource(R.string.layout_trailer_quality_720)
+        TrailerQuality.FHD_1080 -> stringResource(R.string.layout_trailer_quality_1080)
+        TrailerQuality.QHD_1440 -> stringResource(R.string.layout_trailer_quality_1440)
+        TrailerQuality.UHD_4K -> stringResource(R.string.layout_trailer_quality_2160)
+    }
+
+@Composable
+internal fun TrailerQualityDialog(
+    currentQuality: TrailerQuality,
+    onQualitySelected: (TrailerQuality) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val options = listOf(
+        SettingsPickerOption(
+            TrailerQuality.SD_480,
+            stringResource(R.string.layout_trailer_quality_480),
+            stringResource(R.string.layout_trailer_quality_480_desc)
+        ),
+        SettingsPickerOption(
+            TrailerQuality.HD_720,
+            stringResource(R.string.layout_trailer_quality_720),
+            stringResource(R.string.layout_trailer_quality_720_desc)
+        ),
+        SettingsPickerOption(
+            TrailerQuality.FHD_1080,
+            stringResource(R.string.layout_trailer_quality_1080),
+            stringResource(R.string.layout_trailer_quality_1080_desc)
+        ),
+        SettingsPickerOption(
+            TrailerQuality.QHD_1440,
+            stringResource(R.string.layout_trailer_quality_1440),
+            stringResource(R.string.layout_trailer_quality_1440_desc)
+        ),
+        SettingsPickerOption(
+            TrailerQuality.UHD_4K,
+            stringResource(R.string.layout_trailer_quality_2160),
+            stringResource(R.string.layout_trailer_quality_2160_desc)
+        )
+    )
+
+    SettingsSingleChoiceDialog(
+        title = stringResource(R.string.layout_trailer_quality),
+        subtitle = stringResource(R.string.layout_trailer_quality_sub),
+        options = options,
+        selectedValue = currentQuality,
+        onOptionSelected = onQualitySelected,
+        onDismiss = onDismiss,
+        width = 460.dp,
+        maxHeight = 420.dp
     )
 }
