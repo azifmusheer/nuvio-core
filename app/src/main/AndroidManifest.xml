@@ -163,6 +163,14 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".core.sync.ExternalAddToListReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.nuvio.tv.ACTION_ADD_TO_LIST" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".core.sync.androidtv.TvChannelRefreshJobService"
             android:exported="false"
